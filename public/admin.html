@@ -1,0 +1,31 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration JOMATOPFE</title>
+<style>body{font-family:system-ui;margin:0;padding:16px;max-width:680px;margin:auto}input,button{padding:10px;margin:3px 0;font-size:16px;border-radius:8px;border:1px solid #ccc}button{background:#0b6e4f;color:#fff;border:0}.a{border:1px solid #ddd;border-radius:10px;padding:10px;margin:8px 0}.s{color:#666;font-size:13px}#n{background:#fff8d6;padding:10px;border-radius:8px;display:none;margin:8px 0}</style></head>
+<body><h2>Administration JOMATOPFE</h2>
+<p><a href="/">Ouvrir l’application</a> · <a href="#" onclick="out();return false">Déconnexion</a></p>
+<h3>Nouvel agent</h3>
+<input id="nm" placeholder="Nom complet"> <input id="id" placeholder="Identifiant (ex. agent1)"> <input id="st" placeholder="Site (facultatif)"> <button onclick="add()">Créer l’agent</button>
+<div id="n"></div><h3>Agents enregistrés</h3><div id="l"></div><h3>Tests effectués</h3><p class="s">Un test est compté chaque fois qu’un agent clique sur « Générer les recommandations ».</p><div id="d"></div>
+<script>
+var $=function(x){return document.getElementById(x)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function J(u,m,b){return fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)}).then(function(r){if(r.status===401||r.status===403){location.href='/login.html';throw 0}return r.json()})}
+function show(t){$('n').style.display='block';$('n').innerHTML=t}
+function out(){fetch('/api/logout',{method:'POST'}).then(function(){location.href='/login.html'})}
+var S={};
+async function load(){var a=await J('/api/agents');try{var o=await J('/api/ops');(o.summary||[]).forEach(function(x){S[x.id]=x})}catch(e){}
+ $('l').innerHTML=a.length?a.map(function(x){var i=esc(x.id),u=S[x.id]||{total:0,today:0};
+ return '<div class="a"><b>'+esc(x.name)+'</b> ('+i+') '+esc(x.site)+' · '+(x.active?'actif':'désactivé')+
+ '<div class="s">Dernière connexion : '+(x.last?new Date(x.last).toLocaleString('fr-FR'):'jamais')+' · Connexions : '+(x.count||0)+'</div>'+
+ '<div><b>Patients testés : '+u.total+'</b> (aujourd’hui : '+u.today+')</div>'+
+ '<button onclick="vo(\''+i+'\')">Voir ses tests</button> <button onclick="tg(\''+i+'\','+!x.active+')">'+(x.active?'Désactiver':'Activer')+'</button> <button onclick="rs(\''+i+'\')">Nouvelle clé</button> <button style="background:#b00020" onclick="del(\''+i+'\')">Supprimer</button></div>'}).join(''):'<p class="s">Aucun agent pour le moment.</p>'}
+async function vo(i){var o=await J('/api/ops'+(i?'?agent='+encodeURIComponent(i):''));
+ $('d').innerHTML='<p><button onclick="vo()">Voir tous les tests</button></p>'+(o.ops.length?o.ops.map(function(x){
+ return '<div class="a"><b>'+esc(x.id)+'</b> · '+new Date(x.t).toLocaleString('fr-FR')+'<div class="s">'+Object.keys(x.data).map(function(k){return esc(k)+' : '+esc(x.data[k])}).join(' · ')+'</div></div>'}).join(''):'<p class="s">Aucun test pour le moment.</p>');
+ $('d').scrollIntoView()}
+async function add(){var d=await J('/api/agents','POST',{name:$('nm').value,id:$('id').value.trim(),site:$('st').value});
+ show(d.code?'Identifiant <b>'+esc(d.id)+'</b> · Clé d’accès : <b>'+esc(d.code)+'</b><br><small>Notez-la : elle ne sera plus affichée.</small>':esc(d.error));if(d.code){$('nm').value=$('id').value=$('st').value=''}load()}
+async function tg(i,v){await J('/api/agents/'+encodeURIComponent(i),'PATCH',{active:v});load()}
+async function rs(i){var d=await J('/api/agents/'+encodeURIComponent(i),'PATCH',{resetCode:true});show('Nouvelle clé de <b>'+esc(i)+'</b> : <b>'+esc(d.code)+'</b>')}
+async function del(i){if(confirm('Supprimer '+i+' ?')){await J('/api/agents/'+encodeURIComponent(i),'DELETE');load()}}
+load()
+</script></body></html>

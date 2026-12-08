@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: jomatopfe-istm
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /login.html
+    envVars:
+      - key: ADMIN_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
